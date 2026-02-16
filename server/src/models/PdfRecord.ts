@@ -2,17 +2,17 @@ import mongoose, { Schema, Document } from "mongoose";
 
 export interface IPdfRecord extends Document {
   originalPdfId?: string;
-  signedUrl: string;
+  signedUrl?: string;
   coordinates: any;
-  originalPdfHash: string; // SHA-256 hash of original PDF
-  signedPdfHash: string; // SHA-256 hash of signed PDF
-  signedAt: Date; // Timestamp when document was signed
+  originalPdfHash: string;
+  signedPdfHash: string;
+  signedAt: Date;
   createdAt: Date;
 }
 
 const PdfRecordSchema: Schema = new Schema<IPdfRecord>({
   originalPdfId: { type: String },
-  signedUrl: { type: String, required: true },
+  signedUrl: { type: String },
   coordinates: { type: Schema.Types.Mixed },
   originalPdfHash: { type: String, required: true },
   signedPdfHash: { type: String, required: true },

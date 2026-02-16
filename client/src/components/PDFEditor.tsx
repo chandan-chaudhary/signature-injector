@@ -1,5 +1,4 @@
-import { useState, useCallback, useRef, useEffect } from "react";
-import { FieldType } from "@/types/editor";
+import { useState, useCallback, useRef } from "react";
 import { useEditorFields } from "@/hooks/useEditorFields";
 import { PDFViewer } from "./editor/PDFViewer";
 import { FieldToolbar } from "./editor/FieldToolbar";
@@ -7,7 +6,9 @@ import { FieldEditor } from "./editor/FieldEditor";
 import { SignatureModal } from "./editor/SignatureModal";
 import { CoordinateDebugger } from "./editor/CoordinateDebugger";
 import { ExportPanel } from "./editor/ExportPanel";
+import { Button } from "@/components/ui/button";
 import { FileText, Info } from "lucide-react";
+import { toast } from "sonner";
 
 export function PDFEditor() {
   const {
@@ -31,8 +32,12 @@ export function PDFEditor() {
   } | null>(null);
   const [pdfFile, setPdfFile] = useState<string | null>(null);
   const [pdfBase64, setPdfBase64] = useState<string | null>(null);
+  const [signedPdfData, setSignedPdfData] = useState<{
+    url: string;
+    filename: string;
+  } | null>(null);
   const prevDimensionsRef = useRef<{ width: number; height: number } | null>(
-    null
+    null,
   );
 
   const handlePdfUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -64,7 +69,7 @@ export function PDFEditor() {
       prevDimensionsRef.current = dimensions;
       setContainerDimensions(dimensions);
     },
-    [recalculateFieldPositions]
+    [recalculateFieldPositions],
   );
 
   const handleFieldClick = useCallback(
@@ -75,7 +80,7 @@ export function PDFEditor() {
         setSignatureModalOpen(true);
       }
     },
-    [fields]
+    [fields],
   );
 
   const handleSignatureSave = useCallback(
@@ -85,8 +90,46 @@ export function PDFEditor() {
       }
       setSignatureFieldId(null);
     },
-    [signatureFieldId, updateField]
+    [signatureFieldId, updateField],
   );
+
+  const handleSignedPdf = useCallback(
+    (signedPdfBase64: string, filename: string) => {
+      // Convert base64 to blob and create URL
+      const byteCharacters = atob(signedPdfBase64);
+      const byteNumbers = new Array(byteCharacters.length);
+      for (let i = 0; i < byteCharacters.length; i++) {
+        byteNumbers[i] = byteCharacters.charCodeAt(i);
+      }
+      const byteArray = new Uint8Array(byteNumbers);
+      const blob = new Blob([byteArray], { type: "application/pdf" });
+      const url = URL.createObjectURL(blob);
+
+      // Clean up previous URL
+      if (signedPdfData?.url) {
+        URL.revokeObjectURL(signedPdfData.url);
+      }
+
+      // Update states
+      setSignedPdfData({ url, filename });
+      setPdfFile(url);
+      setPdfBase64(`data:application/pdf;base64,${signedPdfBase64}`);
+
+      toast.success("PDF signed successfully! You can now download it.");
+    },
+    [signedPdfData?.url],
+  );
+
+  const handleDownloadSignedPdf = useCallback(() => {
+    if (signedPdfData) {
+      const a = document.createElement("a");
+      a.href = signedPdfData.url;
+      a.download = signedPdfData.filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+  }, [signedPdfData]);
 
   const selectedField = getSelectedField();
 
@@ -104,6 +147,17 @@ export function PDFEditor() {
               Drag fields onto the PDF, sign, and export coordinates
             </p>
           </div>
+
+          {/* Download button for signed PDF */}
+          {signedPdfData && (
+            <Button
+              onClick={handleDownloadSignedPdf}
+              className="ml-auto"
+              size="sm"
+            >
+              Download Signed PDF
+            </Button>
+          )}
         </div>
       </header>
 
@@ -182,7 +236,7 @@ export function PDFEditor() {
           )}
         </main>
 
-        {/* Right sidebar - Field editor & debug */}
+        {/* Field editor & debug */}
         <aside className="w-full lg:w-72 border-t lg:border-t-0 lg:border-l border-border bg-card p-4 space-y-4">
           <FieldEditor
             field={selectedField}
@@ -196,15 +250,11 @@ export function PDFEditor() {
             }}
           />
 
-          <CoordinateDebugger
-            field={selectedField}
-            containerDimensions={containerDimensions}
-          />
-
           <ExportPanel
             fields={fields}
             containerDimensions={containerDimensions}
             pdfBase64={pdfBase64}
+            onSignedPdf={handleSignedPdf}
           />
         </aside>
       </div>
